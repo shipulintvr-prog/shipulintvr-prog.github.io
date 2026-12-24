@@ -637,7 +637,7 @@ const norm = (s) =>
     .trim()
 async function loadIndex() {
   if (lib) return lib
-  loadPromise ??= fetch('/a/index.json')
+  loadPromise ??= fetch('/a/index.json?editions=1')
     .then((r) => r.json())
     .then((data) => {
       for (const r of [...data.entries, ...data.sections]) {
@@ -652,6 +652,15 @@ async function loadIndex() {
       throw e
     })
   return loadPromise
+}
+function uniqueWorks(rows){
+ const seen=new Set()
+ return rows.filter(r=>{
+  const id=r.group||r.id||r.url
+  if(seen.has(id))return false
+  seen.add(id)
+  return true
+ })
 }
 function match(r, q) {
   return !q || r.title.includes(q) || r.search.includes(q)
@@ -684,12 +693,12 @@ async function find() {
   }
   if (searchSeq !== id) return
   const list = q
-    ? [...lib.sections, ...lib.entries]
+    ? uniqueWorks([...lib.sections, ...lib.entries]
         .filter((r) => match(r, q))
         .sort(
           (a, b) => Number(b.title.includes(q)) - Number(a.title.includes(q)),
         )
-    : lib.sections
+    ) : lib.sections
   $('.found', search).textContent = q
     ? list.length
       ? 'Найдено — ' + list.length
@@ -715,7 +724,7 @@ function library(reset = true) {
   const { q, kind, genre, year } = filters(),
     term = norm(q),
     savedSet = new Set(saved())
-  const rows = lib.entries
+  const rows = uniqueWorks(lib.entries
     .filter(
       (r) =>
         match(r, term) &&
@@ -724,14 +733,21 @@ function library(reset = true) {
         (!year || r.date.startsWith(year)) &&
         (!favorites || savedSet.has(r.id)),
     )
-    .reverse()
+    ).reverse()
   if ($('#order').value) rows.reverse()
   act('favorites')[0].setAttribute('aria-pressed',String(favorites))
-  $('.sub .found').textContent='Публикаций — '+rows.length+' из '+lib.entries.length
+  $('.sub .found').textContent='Произведений — '+rows.length+' из '+uniqueWorks(lib.entries).length
   const list=$('#library')
   list.items??=new Map(Array.from(list.children,x=>[x.dataset.id,x]))
   list.replaceChildren(...rows.map((r,i)=>{
-    const node=list.items.get(r.id)
+    const node=list.items.get(r.group||r.id).cloneNode(true)
+    node.dataset.id=r.id
+    node.href=r.url
+    node.querySelector('b').textContent=r.name
+    node.querySelector('em').textContent=r.text.trim().split('\n')[0].slice(0,170)||r.source
+    const dt=node.querySelector('time')
+    dt.dateTime=r.date
+    dt.textContent=r.date.split('-').reverse().join('.')
     node.querySelector('small').textContent=String(i+1).padStart(3,'0')
     return node
   }))
@@ -796,7 +812,8 @@ function mount() {
     else a.removeAttribute('aria-current')
   })
   const ids=history.state?.trail?.ids
-  const n=ids?.indexOf($('#reader')?.dataset.id)
+  const current=lib?.entries.find(x=>x.id===$('#reader')?.dataset.id)
+  const n=current?ids?.findIndex(id=>lib.entries.find(x=>x.id===id)?.group===current.group):-1
   if(n>=0&&lib){
     const nav=$('.turns')
     nav.replaceChildren()
