@@ -724,11 +724,13 @@ function library(reset = true) {
   const { q, kind, genre, year } = filters(),
     term = norm(q),
     savedSet = new Set(saved())
+  const kinds=new Map(lib.entries.map(r=>[r.id,r.kind]))
+  const category=r=>kinds.get(r.group)||r.kind
   const rows = uniqueWorks(lib.entries
     .filter(
       (r) =>
         match(r, term) &&
-        (!kind || r.kind === kind) &&
+        (!kind || category(r) === kind) &&
         (!genre || r.genre === genre) &&
         (!year || r.date.startsWith(year)) &&
         (!favorites || savedSet.has(r.id)),
@@ -738,8 +740,18 @@ function library(reset = true) {
   act('favorites')[0].setAttribute('aria-pressed',String(favorites))
   $('.sub .found').textContent='Произведений — '+rows.length+' из '+uniqueWorks(lib.entries).length
   const list=$('#library')
-  list.items??=new Map(Array.from(list.children,x=>[x.dataset.id,x]))
-  list.replaceChildren(...rows.map((r,i)=>{
+  list.items??=new Map(all('.folio',list).map(x=>[x.dataset.id,x]))
+  list.shelves??=all('.shelf',list)
+  list.replaceChildren()
+  let number=0
+  for(const shelf of list.shelves){
+    const matches=rows.filter(r=>(category(r)==='Монологи')===(shelf.id==='monologues'))
+    if(!matches.length)continue
+    const heading=shelf.querySelector('h2')
+    heading.querySelector('span').textContent=matches.length
+    list.append(shelf)
+    shelf.replaceChildren(heading,...matches.map(r=>{
+    const i=number++
     const node=list.items.get(r.group||r.id).cloneNode(true)
     node.dataset.id=r.id
     node.href=r.url
@@ -751,6 +763,7 @@ function library(reset = true) {
     node.querySelector('small').textContent=String(i+1).padStart(3,'0')
     return node
   }))
+  }
   if(!rows.length)list.textContent=favorites?'В избранном нет совпадений':'Нет совпадений'
   history.replaceState({ ...history.state, filter: filters() }, '')
 }
