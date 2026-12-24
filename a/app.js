@@ -637,11 +637,11 @@ const norm = (s) =>
     .trim()
 async function loadIndex() {
   if (lib) return lib
-  loadPromise ??= fetch('/a/index.json?editions=1')
+  loadPromise ??= fetch('/a/index.json?titles=2')
     .then((r) => r.json())
     .then((data) => {
       for (const r of [...data.entries, ...data.sections]) {
-        r.title = norm(r.name + ' ' + (r.original || ''))
+        r.title = norm([r.name,r.previous,r.original].join(' '))
         r.search = norm(r.text)
       }
       lib = data
