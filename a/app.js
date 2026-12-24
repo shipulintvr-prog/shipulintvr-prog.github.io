@@ -701,7 +701,7 @@ async function find() {
 $('input', search).addEventListener('input', find)
 function filters() {
   return Object.fromEntries(
-    ['q', 'kind', 'genre', 'year']
+    ['q', 'kind', 'genre', 'order', 'year']
       .map((n) => [n, $('#' + n).value])
       .concat([
         ['favorites', favorites],
@@ -725,34 +725,17 @@ function library(reset = true) {
         (!favorites || savedSet.has(r.id)),
     )
     .reverse()
-  let pages = Math.ceil(rows.length / 20)
-  page = Math.max(0, Math.min(pages - 1, page))
-  act('favorites')[0].setAttribute('aria-pressed', String(favorites))
-  $('.sub .found').textContent = rows.length
-    ? 'Найдено — ' + rows.length
-    : favorites && !savedSet.size
-      ? 'Сохраните произведение сердцем на странице чтения.'
-      : 'Нет совпадений'
-  $('#library').innerHTML = rows
-    .slice(page * 20, (page + 1) * 20)
-    .map(result)
-    .join('')
-  $('#pages').innerHTML =
-    pages > 1
-      ? '<button class="icon" data-act="older" aria-label="Предыдущая страница" ' +
-        (!page ? 'disabled' : '') +
-        '>' +
-        I('left') +
-        '</button><span>' +
-        (page + 1) +
-        ' / ' +
-        pages +
-        '</span><button class="icon" data-act="newer" aria-label="Следующая страница" ' +
-        (page + 1 === pages ? 'disabled' : '') +
-        '>' +
-        I('right') +
-        '</button>'
-      : ''
+  if ($('#order').value) rows.reverse()
+  act('favorites')[0].setAttribute('aria-pressed',String(favorites))
+  $('.sub .found').textContent='Публикаций — '+rows.length+' из '+lib.entries.length
+  const list=$('#library')
+  list.items??=new Map(Array.from(list.children,x=>[x.dataset.id,x]))
+  list.replaceChildren(...rows.map((r,i)=>{
+    const node=list.items.get(r.id)
+    node.querySelector('small').textContent=String(i+1).padStart(3,'0')
+    return node
+  }))
+  if(!rows.length)list.textContent=favorites?'В избранном нет совпадений':'Нет совпадений'
   history.replaceState({ ...history.state, filter: filters() }, '')
 }
 async function initLibrary() {
@@ -769,11 +752,13 @@ async function initLibrary() {
   const state = history.state?.filter || {}
   page = state.page || 0
   favorites = state.favorites || false
-  for (let n of ['q', 'genre', 'kind', 'year']) {
+  for (let n of ['q', 'genre', 'kind', 'order', 'year']) {
     $('#' + n).value = state[n] || ''
     $('#' + n).addEventListener('input', () => library())
   }
   library(false)
+  const offset=history.state?.offset
+  if(offset!=null)requestAnimationFrame(()=>{if(el.isConnected)scrollTo(0,offset)})
 }
 function switcher(b, name, sel) {
   const i = +b.dataset.idx
@@ -810,6 +795,22 @@ function mount() {
       a.setAttribute('aria-current', 'page')
     else a.removeAttribute('aria-current')
   })
+  const ids=history.state?.trail?.ids
+  const n=ids?.indexOf($('#reader')?.dataset.id)
+  if(n>=0&&lib){
+    const nav=$('.turns')
+    nav.replaceChildren()
+    for(const step of [-1,1]){
+      const r=lib.entries.find(x=>x.id===ids[n+step])
+      if(!r)continue
+      const a=document.createElement('a'),strong=document.createElement('strong')
+      strong.textContent=r.name
+      a.href=r.url
+      a.className=step<0?'before':'after'
+      a.append(step<0?'← Предыдущее':'Следующее →',document.createElement('br'),strong)
+      nav.append(a)
+    }
+  }
   moving()
   bar()
   restore()
@@ -852,6 +853,7 @@ async function go(url, replace = false, back = false) {
   position()
   if (body.classList.contains('reading')) mode(false)
   if (!back) history.replaceState({ ...history.state, offset: scrollY }, '')
+  const trail=back?history.state?.trail:$('#library')&&lib?{offset:scrollY,filter:filters(),ids:all('.folio').map(x=>x.dataset.id)}:history.state?.trail
   const prior = path,
     change = url.pathname !== prior
   try {
@@ -879,7 +881,7 @@ async function go(url, replace = false, back = false) {
     }
     if (!back)
       history[replace ? 'replaceState' : 'pushState'](
-        change ? {} : { filter: history.state?.filter },
+        change ? (trail&&url.pathname.startsWith('/literature/')?(url.pathname==='/literature/'?{offset:trail.offset,filter:trail.filter}:{trail}):{}) : { filter: history.state?.filter },
         '',
         url,
       )
@@ -1118,6 +1120,21 @@ document.addEventListener('click', async (e) => {
   }
   const b = e.target.closest('[data-act]')
   if (!b) return
+  if(['shareurl','copyurl'].includes(b.dataset.act)){
+    const status=$('.sharing span'),url=location.origin+location.pathname
+    const copy=async()=>{
+      try{await navigator.clipboard.writeText(url); status.textContent='Ссылка скопирована'}
+      catch{const input=document.createElement('input');input.readOnly=true; input.value=url;status.replaceChildren(input);input.select()}
+    }
+    if(b.dataset.act==='shareurl'&&navigator.share)navigator.share({title:document.title,url}).catch(e=>{if(e.name!=='AbortError')copy()})
+    else if(b.dataset.act==='shareurl'){
+      const mail=document.createElement('a')
+      mail.href='mailto:?subject='+encodeURIComponent(document.title)+'&body='+encodeURIComponent(url)
+      mail.textContent='Отправить по почте ↗'
+      status.replaceChildren(mail)
+    }else copy()
+    return
+  }
   const action = b.dataset.act,
     i = +b.dataset.idx
   if (

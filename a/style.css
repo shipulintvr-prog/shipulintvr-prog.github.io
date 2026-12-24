@@ -2410,3 +2410,27 @@ body:has(#mini:not([hidden])) footer {
 [data-opening='playing'] .hero .intro-skip:focus:not(:focus-visible) {
   outline: none;
 }
+
+#library{display:block}
+.folio{display:grid;grid-template-columns:4em minmax(0,1fr) auto;align-items:center;padding:16px 8px;gap:4px 14px;border-bottom:1px solid var(--line);transition:background .22s}
+.folio small,.folio time,.folio em{line-height:1.5;color:#adbed3;font-variant-numeric:tabular-nums;font-size:.88rem}
+.folio small{color:#81caff;letter-spacing:.1em}
+.folio b,.turns strong{font:normal clamp(1.2rem,1.6vw,1.52rem)/1.26 Georgia,serif;overflow-wrap:anywhere}
+.folio em{display:block;font-style:normal;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;margin-top:4px}
+.folio:hover,.folio:focus-visible{background:linear-gradient(90deg,#267fff1c,transparent)}
+.sharing,.turns{display:flex;flex-wrap:wrap;gap:6px 24px;align-items:center;color:#90d2ff;font-size:.9rem;margin:16px 0}
+.sharing button{min-height:44px;color:inherit}
+.turns{border-block:1px solid var(--line);padding:24px 0;margin:48px 0 24px;align-items:start}
+.turns a{max-width:45%;line-height:2}
+.turns strong{color:#eef5ff;font-size:1.13rem}
+.after{margin-left:auto;text-align:right}
+#reader h1{overflow-wrap:anywhere;text-wrap:balance}
+#reader .copy{font-family:Georgia,'Times New Roman',serif;line-height:1.63;tab-size:2}
+@media(max-width:700px){
+.folio{grid-template-columns:2.4em minmax(0,1fr);padding:14px 0;gap:6px;align-items:start}
+.folio time{grid-column:2;font-size:.78rem}
+.filters select{flex:1 1 43%;padding:0 6px;font-size:.84rem}
+#reader h1{font-size:clamp(1.86rem,8vw,2.4rem)}
+.turns{gap:16px}
+.turns a{max-width:100%;width:100%}
+}
